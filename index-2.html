@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Futbolcu Kariyerim</title>
+<meta name="theme-color" content="#0A0F1C" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #0A0F1C; overscroll-behavior: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, system-ui, sans-serif; }
+  button { font-family: inherit; }
+  input, select { font-family: inherit; }
+  #root { min-height: 100vh; }
+</style>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect } = React;
+const h = React.createElement;
+
+// ---------- Icons (inline emoji, no dependencies) ----------
+const ICONS = {
+  user: "\u{1F464}",
+  dumbbell: "\u{1F3CB}\u{FE0F}",
+  trophy: "\u{1F3C6}",
+  stats: "\u{1F4CA}",
+  zap: "\u26A1",
+  target: "\u{1F3AF}",
+  shield: "\u{1F6E1}\u{FE0F}",
+  wind: "\u{1F4A8}",
+  heart: "\u2764\u{FE0F}",
+  boot: "\u{1F45F}",
+  moon: "\u{1F319}",
+  market: "\u{1F6D2}",
+  money: "\u{1F4B0}",
+  swap: "\u{1F504}",
+};
+
+const POSITIONS = [
+  { id: "GK", label: "Kaleci", primary: ["defans", "fizik"], icon: "shield" },
+  { id: "DEF", label: "Defans", primary: ["defans", "fizik"], icon: "shield" },
+  { id: "MID", label: "Orta Saha", primary: ["pas", "dribling"], icon: "boot" },
+  { id: "FWD", label: "Forvet", primary: ["şut", "hız"], icon: "target" },
+];
+
+const STAT_META = {
+  hız: { label: "Hız", icon: "wind", color: "#4CC9F0" },
+  şut: { label: "Şut", icon: "target", color: "#E1584B" },
+  pas: { label: "Pas", icon: "boot", color: "#8AC926" },
+  dribling: { label: "Dribling", icon: "zap", color: "#E8B34C" },
+  defans: { label: "Defans", icon: "shield", color: "#7C87FF" },
+  fizik: { label: "Fizik", icon: "heart", color: "#F26D85" },
+};
+
+const STAT_KEYS = Object.keys(STAT_META);
+
+const LEAGUES = {
+  "Premier League": ["Arsenal", "Aston Villa", "Bournemouth", "Brentford", "Brighton & Hove Albion", "Chelsea", "Crystal Palace", "Everton", "Fulham", "Ipswich Town", "Leicester City", "Liverpool", "Manchester City", "Manchester United", "Newcastle United", "Nottingham Forest", "Southampton", "Tottenham Hotspur", "West Ham United", "Wolverhampton Wanderers"],
+  "Serie A": ["Atalanta", "Bologna", "Cagliari", "Como", "Empoli", "Fiorentina", "Genoa", "Hellas Verona", "Inter", "Juventus", "Lazio", "Lecce", "Milan", "Monza", "Napoli", "Parma", "Roma", "Torino", "Udinese", "Venezia"],
+  "Süper Lig": ["Adana Demirspor", "Alanyaspor", "Antalyaspor", "Başakşehir", "Beşiktaş", "Bodrum FK", "Çaykur Rizespor", "Eyüpspor", "Fenerbahçe", "Galatasaray", "Gaziantep FK", "Göztepe", "Hatayspor", "Kasımpaşa", "Kayserispor", "Konyaspor", "Samsunspor", "Sivasspor", "Trabzonspor"],
+  "Ligue 1": ["Angers", "Auxerre", "Brest", "Le Havre", "Lens", "Lille", "Lyon", "Marseille", "Monaco", "Montpellier", "Nantes", "Nice", "Paris Saint-Germain", "Reims", "Rennes", "Saint-Étienne", "Strasbourg", "Toulouse"],
+  "Eredivisie": ["Ajax", "Almere City", "AZ Alkmaar", "FC Groningen", "FC Twente", "Feyenoord", "Fortuna Sittard", "Go Ahead Eagles", "Heerenveen", "Heracles Almelo", "NAC Breda", "NEC Nijmegen", "PEC Zwolle", "PSV Eindhoven", "RKC Waalwijk", "Sparta Rotterdam", "Utrecht", "Willem II"],
+  "La Liga": ["Alavés", "Athletic Club", "Atlético Madrid", "Barcelona", "Celta Vigo", "Espanyol", "Getafe", "Girona", "Las Palmas", "Leganés", "Mallorca", "Osasuna", "Rayo Vallecano", "Real Betis", "Real Madrid", "Real Sociedad", "Sevilla", "Valencia", "Valladolid", "Villarreal"],
+};
+const LEAGUE_NAMES = Object.keys(LEAGUES);
+
+// Kariyere büyük kulüplerle başlanamaz; bu kulüpler zamanla transfer teklifleriyle gelir.
+const BIG_CLUBS = [
+  "Arsenal", "Chelsea", "Liverpool", "Manchester City", "Manchester United", "Tottenham Hotspur",
+  "Inter", "Juventus", "Milan", "Napoli", "Roma",
+  "Beşiktaş", "Fenerbahçe", "Galatasaray", "Trabzonspor",
+  "Lyon", "Marseille", "Monaco", "Paris Saint-Germain", "Lille",
+  "Ajax", "PSV Eindhoven", "Feyenoord",
+  "Atlético Madrid", "Barcelona", "Real Madrid", "Sevilla", "Villarreal", "Athletic Club", "Real Sociedad",
+];
+
+function getSmallClubs(league) {
+  return LEAGUES[league].filter((t) => !BIG_CLUBS.includes(t));
+}
+
+const BOOTS = [
+  { id: "temel", name: "Standart Krampon", price: 0, bonus: {} },
+  { id: "hiz", name: "Rüzgar Tabanı", price: 300, bonus: { hız: 3 } },
+  { id: "sut", name: "Şut Gücü", price: 350, bonus: { şut: 3 } },
+  { id: "pas", name: "Vizyon Serisi", price: 350, bonus: { pas: 3 } },
+  { id: "dribling", name: "Çevik Adım", price: 300, bonus: { dribling: 3 } },
+  { id: "defans", name: "Demir Blok", price: 320, bonus: { defans: 3 } },
+  { id: "fizik", name: "Güç Serisi", price: 320, bonus: { fizik: 3 } },
+  { id: "elit", name: "Elit Koleksiyon", price: 950, bonus: { hız: 2, şut: 2, pas: 2, dribling: 2, defans: 1, fizik: 1 } },
+];
+
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function calcOVR(stats, positionId) {
+  const weights = {
+    GK: { hız: 0.5, şut: 0.3, pas: 0.8, dribling: 0.5, defans: 2.2, fizik: 1.7 },
+    DEF: { hız: 1.0, şut: 0.4, pas: 1.0, dribling: 0.6, defans: 2.2, fizik: 1.8 },
+    MID: { hız: 1.0, şut: 1.0, pas: 2.0, dribling: 1.6, defans: 1.0, fizik: 1.4 },
+    FWD: { hız: 1.8, şut: 2.2, pas: 0.8, dribling: 1.6, defans: 0.4, fizik: 1.2 },
+  }[positionId];
+  const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
+  const sum = STAT_KEYS.reduce((acc, k) => acc + stats[k] * weights[k], 0);
+  return Math.round(sum / totalWeight);
+}
+
+function getEffectiveStats(player) {
+  const boot = BOOTS.find((b) => b.id === player.equippedBoot) || BOOTS[0];
+  const stats = { ...player.stats };
+  Object.keys(boot.bonus || {}).forEach((k) => {
+    stats[k] = clamp(stats[k] + boot.bonus[k], 1, 99);
+  });
+  return stats;
+}
+
+function initialPlayer(name, positionId, league, club) {
+  const base = {};
+  STAT_KEYS.forEach((k) => (base[k] = randInt(38, 48)));
+  const pos = POSITIONS.find((p) => p.id === positionId);
+  pos.primary.forEach((k) => (base[k] += randInt(6, 10)));
+  STAT_KEYS.forEach((k) => (base[k] = clamp(base[k], 1, 99)));
+  return {
+    name, positionId, age: 17, season: 1, phase: "train",
+    energy: 100, morale: 70, money: 500,
+    league, club,
+    boots: ["temel"], equippedBoot: "temel",
+    stats: base,
+    seasonStats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0, avgRating: 0, ratingSum: 0 },
+    careerStats: { matches: 0, goals: 0, assists: 0, trophies: 0 },
+    trophies: [], log: [], transferOffers: null,
+  };
+}
+
+const SEASON_MATCH_COUNT = 16;
+const SAVE_KEY = "futbol_kariyer_save_v3";
+
+function saveGame(player) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(player)); } catch (e) {}
+}
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function clearSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+
+function generateOffers(player, ovr) {
+  const pool = [];
+  LEAGUE_NAMES.forEach((lg) => {
+    LEAGUES[lg].forEach((team) => {
+      if (team === player.club) return;
+      pool.push({ league: lg, club: team, isBig: BIG_CLUBS.includes(team) });
+    });
+  });
+  const bigChance = clamp((ovr - 60) / 40, 0, 0.85);
+  let eligible = pool.filter((t) => !t.isBig || Math.random() < bigChance);
+  for (let i = eligible.length - 1; i > 0; i--) {
+    const j = randInt(0, i);
+    const tmp = eligible[i]; eligible[i] = eligible[j]; eligible[j] = tmp;
+  }
+  const picks = [];
+  const usedClubs = new Set();
+  for (const t of eligible) {
+    if (picks.length >= 3) break;
+    if (usedClubs.has(t.club)) continue;
+    usedClubs.add(t.club);
+    picks.push(t);
+  }
+  return picks.map((t, i) => {
+    const base = 200 + ovr * 14 + (t.isBig ? 500 : 0) + randInt(-80, 160);
+    return {
+      id: `${t.league}-${t.club}-${i}`,
+      league: t.league,
+      club: t.club,
+      amount: Math.max(150, Math.round(base)),
+      risk: 0,
+    };
+  });
+}
+
+function Icon({ name, size }) {
+  return h("span", { style: { fontSize: size || 16, lineHeight: 1, display: "inline-block" } }, ICONS[name]);
+}
+
+function App() {
+  const [player, setPlayer] = useState(() => loadGame());
+  const [tab, setTab] = useState("career");
+  const [nameInput, setNameInput] = useState("");
+  const [posInput, setPosInput] = useState("MID");
+  const [leagueInput, setLeagueInput] = useState(LEAGUE_NAMES[2]);
+  const [teamInput, setTeamInput] = useState(getSmallClubs(LEAGUE_NAMES[2])[0]);
+  const [lastMatch, setLastMatch] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => { if (player) saveGame(player); }, [player]);
+
+  const effStats = player ? getEffectiveStats(player) : null;
+  const ovr = player ? calcOVR(effStats, player.positionId) : 0;
+
+  function showToast(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2200);
+  }
+
+  function startCareer() {
+    if (!nameInput.trim() || !teamInput) return;
+    setPlayer(initialPlayer(nameInput.trim(), posInput, leagueInput, teamInput));
+    setTab("career");
+  }
+
+  function resetCareer() {
+    clearSave();
+    setPlayer(null);
+    setLastMatch(null);
+    setTab("career");
+  }
+
+  function train(statKey) {
+    if (!player || player.phase !== "train") return;
+    if (player.energy < 20) { showToast("Enerjin yetersiz. Dinlenmelisin."); return; }
+    setPlayer((p) => {
+      const growthFactor = p.age <= 21 ? 1.4 : p.age <= 27 ? 1.0 : 0.5;
+      const gain = Math.round(randInt(1, 3) * growthFactor);
+      const newStats = { ...p.stats, [statKey]: clamp(p.stats[statKey] + gain, 1, 99) };
+      return {
+        ...p, stats: newStats,
+        energy: clamp(p.energy - 20, 0, 100),
+        morale: clamp(p.morale + 2, 0, 100),
+        phase: "match",
+        log: [`Antrenman: ${STAT_META[statKey].label} +${gain} (${p.stats[statKey]} \u2192 ${newStats[statKey]})`, ...p.log].slice(0, 30),
+      };
+    });
+    showToast(`${STAT_META[statKey].label} antrenmanı tamamlandı! Sıradaki maça hazırsın.`);
+  }
+
+  function rest() {
+    if (!player || player.phase !== "train") return;
+    setPlayer((p) => ({
+      ...p,
+      energy: clamp(p.energy + 40, 0, 100),
+      morale: clamp(p.morale + 5, 0, 100),
+      phase: "match",
+      log: [`Dinlendin. Enerji yenilendi.`, ...p.log].slice(0, 30),
+    }));
+    showToast("Dinlendin, enerjin yenilendi. Sıradaki maça hazırsın.");
+  }
+
+  function playMatch() {
+    if (!player || player.phase !== "match") return;
+    const myEffStats = getEffectiveStats(player);
+    const currentOvr = calcOVR(myEffStats, player.positionId);
+    const energyPenalty = player.energy < 40 ? -6 : 0;
+    const effectiveOvr = currentOvr + energyPenalty + randInt(-4, 4);
+    const opponentStrength = randInt(currentOvr - 12, currentOvr + 12);
+
+    const isForward = player.positionId === "FWD";
+    const isMid = player.positionId === "MID";
+    const isDef = player.positionId === "DEF";
+    const isGK = player.positionId === "GK";
+
+    let goals = 0, assists = 0;
+    const attackRoll = (myEffStats.şut + myEffStats.dribling) / 2 + randInt(-15, 20);
+    const passRoll = myEffStats.pas + randInt(-15, 20);
+
+    if (isForward) {
+      if (attackRoll > 78) goals = randInt(2, 3);
+      else if (attackRoll > 60) goals = 1;
+      if (passRoll > 75) assists = randInt(0, 1);
+    } else if (isMid) {
+      if (passRoll > 78) assists = randInt(1, 2);
+      if (attackRoll > 80) goals = 1;
+    } else if (isDef) {
+      if (attackRoll > 90) goals = 1;
+      if (passRoll > 85) assists = 1;
+    } else if (isGK) {
+      goals = 0; assists = 0;
+    }
+
+    let yellow = Math.random() < 0.12 ? 1 : 0;
+    let red = Math.random() < 0.02 ? 1 : 0;
+    if (red) yellow = 0;
+
+    const teamWon = effectiveOvr + randInt(-10, 10) > opponentStrength;
+    const teamDrew = !teamWon && Math.abs(effectiveOvr - opponentStrength) < 4;
+    const resultLabel = teamDrew ? "Berabere" : teamWon ? "Galibiyet" : "Mağlubiyet";
+
+    let rating = 6.0 + (effectiveOvr - opponentStrength) / 20;
+    rating += goals * 0.5 + assists * 0.3;
+    rating -= yellow * 0.2 + red * 1.0;
+    rating = clamp(rating, 3.0, 10.0);
+    rating = Math.round(rating * 10) / 10;
+
+    const leagueTeams = LEAGUES[player.league] || [player.club];
+    const opponentPool = leagueTeams.filter((t) => t !== player.club);
+    const opponent = opponentPool.length ? opponentPool[randInt(0, opponentPool.length - 1)] : "Rakip Takım";
+
+    const myGoals = teamWon ? randInt(1, 3) : teamDrew ? randInt(0, 2) : randInt(0, 1);
+    const theirGoals = teamWon ? randInt(0, Math.max(0, myGoals - 1)) : teamDrew ? myGoals : randInt(myGoals + 1, myGoals + 2);
+    const scoreLine = `${myGoals}-${theirGoals}`;
+
+    setLastMatch({ opponent, resultLabel, scoreLine, goals, assists, yellow, red, rating });
+
+    setPlayer((p) => {
+      const newSeasonStats = {
+        matches: p.seasonStats.matches + 1,
+        goals: p.seasonStats.goals + goals,
+        assists: p.seasonStats.assists + assists,
+        yellow: p.seasonStats.yellow + yellow,
+        red: p.seasonStats.red + red,
+        ratingSum: p.seasonStats.ratingSum + rating,
+        avgRating: 0,
+      };
+      newSeasonStats.avgRating = Math.round((newSeasonStats.ratingSum / newSeasonStats.matches) * 10) / 10;
+
+      const newCareerStats = {
+        matches: p.careerStats.matches + 1,
+        goals: p.careerStats.goals + goals,
+        assists: p.careerStats.assists + assists,
+        trophies: p.careerStats.trophies,
+      };
+
+      const moraleDelta = teamWon ? 8 : teamDrew ? 2 : -6;
+      const reachedSeasonEnd = newSeasonStats.matches >= SEASON_MATCH_COUNT;
+
+      let trophies = p.trophies;
+      let careerTrophies = newCareerStats.trophies;
+
+      if (reachedSeasonEnd) {
+        const wonTrophy = newSeasonStats.avgRating >= 7.2 && Math.random() < 0.4;
+        if (wonTrophy) {
+          trophies = [...p.trophies, `Sezon ${p.season} \u2014 ${p.club} Şampiyonluğu`];
+          careerTrophies += 1;
+        }
+      }
+
+      const updated = {
+        ...p,
+        energy: clamp(p.energy - 30, 0, 100),
+        morale: clamp(p.morale + moraleDelta, 0, 100),
+        money: p.money + (teamWon ? 150 : teamDrew ? 80 : 40),
+        seasonStats: newSeasonStats,
+        careerStats: { ...newCareerStats, trophies: careerTrophies },
+        trophies,
+        log: [`Maç: ${p.club} vs ${opponent} \u2014 ${scoreLine} (${resultLabel}) | Puan: ${rating}${goals ? ` | ${goals} gol` : ""}${assists ? ` | ${assists} asist` : ""}`, ...p.log].slice(0, 30),
+      };
+
+      if (reachedSeasonEnd) {
+        const offers = generateOffers(p, calcOVR(getEffectiveStats(p), p.positionId));
+        updated.transferOffers = offers;
+        showToast("Sezon bitti! Transfer teklifleri geldi.");
+      } else {
+        updated.phase = "train";
+      }
+      return updated;
+    });
+  }
+
+  function negotiateOffer(offerId) {
+    if (!player || !player.transferOffers) return;
+    const offer = player.transferOffers.find((o) => o.id === offerId);
+    if (!offer) return;
+    const newRisk = offer.risk + 20;
+    const roll = Math.random() * 100;
+    if (roll < newRisk) {
+      setPlayer((p) => ({ ...p, transferOffers: p.transferOffers.filter((o) => o.id !== offerId) }));
+      showToast(`${offer.club} teklifini geri çekti!`);
+    } else {
+      const newAmount = Math.round(offer.amount * 1.12);
+      setPlayer((p) => ({
+        ...p,
+        transferOffers: p.transferOffers.map((o) => o.id === offerId ? { ...o, amount: newAmount, risk: newRisk } : o),
+      }));
+      showToast(`Teklif yükseltildi: \u20BA${newAmount}`);
+    }
+  }
+
+  function finalizeSeason(selectedOffer) {
+    setPlayer((p) => ({
+      ...p,
+      club: selectedOffer ? selectedOffer.club : p.club,
+      league: selectedOffer ? selectedOffer.league : p.league,
+      money: p.money + (selectedOffer ? selectedOffer.amount : 0),
+      age: p.age + 1,
+      season: p.season + 1,
+      phase: "train",
+      seasonStats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0, avgRating: 0, ratingSum: 0 },
+      transferOffers: null,
+      log: [
+        selectedOffer
+          ? `Transfer! ${selectedOffer.club} (${selectedOffer.league}) kulübüne katıldın. Bonservis: \u20BA${selectedOffer.amount}`
+          : `Kulübünde kaldın: ${p.club}`,
+        ...p.log,
+      ].slice(0, 30),
+    }));
+    showToast(selectedOffer ? `${selectedOffer.club}'a transfer oldun!` : "Kulübünde kalmaya karar verdin.");
+  }
+
+  function acceptOffer(offerId) {
+    if (!player || !player.transferOffers) return;
+    const offer = player.transferOffers.find((o) => o.id === offerId);
+    if (!offer) return;
+    finalizeSeason(offer);
+  }
+
+  function staySeason() {
+    finalizeSeason(null);
+  }
+
+  function buyBoot(id) {
+    const boot = BOOTS.find((b) => b.id === id);
+    if (!boot || !player) return;
+    if (player.boots.includes(id)) { showToast("Bu krampon zaten sende."); return; }
+    if (player.money < boot.price) { showToast("Yeterli bütçen yok."); return; }
+    setPlayer((p) => ({
+      ...p, money: p.money - boot.price, boots: [...p.boots, id],
+      log: [`Satın alındı: ${boot.name}`, ...p.log].slice(0, 30),
+    }));
+    showToast(`${boot.name} satın alındı!`);
+  }
+
+  function equipBoot(id) {
+    if (!player || !player.boots.includes(id)) return;
+    setPlayer((p) => ({ ...p, equippedBoot: id }));
+    showToast(`${BOOTS.find((b) => b.id === id).name} giyildi.`);
+  }
+
+  if (!player) {
+    return h(CreatePlayerScreen, { nameInput, setNameInput, posInput, setPosInput, leagueInput, setLeagueInput, teamInput, setTeamInput, onStart: startCareer });
+  }
+
+  if (player.transferOffers) {
+    return h(TransferScreen, { player, onAccept: acceptOffer, onNegotiate: negotiateOffer, onStay: staySeason });
+  }
+
+  return h("div", {
+    style: {
+      minHeight: "100vh",
+      background: "linear-gradient(180deg, #0A0F1C 0%, #0D1424 100%)",
+      color: "#F1F3F6", display: "flex", flexDirection: "column",
+    }
+  },
+    h(TopBar, { player, ovr }),
+    h("div", { style: { flex: 1, overflowY: "auto", paddingBottom: 90 } },
+      tab === "career" && h(CareerTab, { player, ovr, onReset: resetCareer }),
+      tab === "train" && h(TrainTab, { player, onTrain: train, onRest: rest }),
+      tab === "match" && h(MatchTab, { player, onPlay: playMatch, lastMatch }),
+      tab === "market" && h(MarketTab, { player, onBuy: buyBoot, onEquip: equipBoot }),
+      tab === "stats" && h(StatsTab, { player })
+    ),
+    toast && h("div", {
+      style: {
+        position: "fixed", bottom: 96, left: "50%", transform: "translateX(-50%)",
+        background: "#182236", border: "1px solid #E8B34C55", color: "#F1F3F6",
+        padding: "10px 18px", borderRadius: 999, fontSize: 13, fontWeight: 600,
+        boxShadow: "0 8px 24px rgba(0,0,0,0.4)", zIndex: 50, whiteSpace: "nowrap", maxWidth: "88vw", textAlign: "center",
+      }
+    }, toast),
+    h(BottomNav, { tab, setTab })
+  );
+}
+
+function CreatePlayerScreen({ nameInput, setNameInput, posInput, setPosInput, leagueInput, setLeagueInput, teamInput, setTeamInput, onStart }) {
+  const selectStyle = {
+    width: "100%", padding: "12px 14px", background: "#0A0F1C", border: "1px solid #263356",
+    borderRadius: 12, color: "#F1F3F6", fontSize: 14, outline: "none", boxSizing: "border-box",
+    appearance: "none", WebkitAppearance: "none",
+  };
+  return h("div", {
+    style: {
+      minHeight: "100vh",
+      background: "radial-gradient(ellipse at 50% 0%, #14224A 0%, #0A0F1C 60%)",
+      color: "#F1F3F6", display: "flex", flexDirection: "column",
+      alignItems: "center", padding: "48px 20px",
+    }
+  },
+    h("div", { style: { fontSize: 12, letterSpacing: 3, color: "#E8B34C", fontWeight: 800, textTransform: "uppercase", marginBottom: 6 } }, "Kariyer Simülasyonu"),
+    h("h1", { style: { fontSize: 30, fontWeight: 900, textTransform: "uppercase", letterSpacing: -0.5, margin: "0 0 32px 0", textAlign: "center", lineHeight: 1.1 } }, "Futbolcu", h("br"), "Kariyerim"),
+    h("div", { style: { width: "100%", maxWidth: 380, background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 20, padding: 24 } },
+      h("label", { style: { fontSize: 12, fontWeight: 700, color: "#7C879C", textTransform: "uppercase", letterSpacing: 1 } }, "İsim"),
+      h("input", {
+        value: nameInput, onChange: (e) => setNameInput(e.target.value), placeholder: "Oyuncu adını gir",
+        style: { width: "100%", marginTop: 8, marginBottom: 22, padding: "12px 14px", background: "#0A0F1C", border: "1px solid #263356", borderRadius: 12, color: "#F1F3F6", fontSize: 15, outline: "none", boxSizing: "border-box" }
+      }),
+      h("label", { style: { fontSize: 12, fontWeight: 700, color: "#7C879C", textTransform: "uppercase", letterSpacing: 1 } }, "Lig"),
+      h("select", {
+        value: leagueInput,
+        onChange: (e) => {
+          const newLeague = e.target.value;
+          setLeagueInput(newLeague);
+          setTeamInput(getSmallClubs(newLeague)[0]);
+        },
+        style: { ...selectStyle, marginTop: 8, marginBottom: 18 },
+      }, LEAGUE_NAMES.map((lg) => h("option", { key: lg, value: lg }, lg))),
+
+      h("label", { style: { fontSize: 12, fontWeight: 700, color: "#7C879C", textTransform: "uppercase", letterSpacing: 1 } }, "Takım"),
+      h("select", {
+        value: teamInput,
+        onChange: (e) => setTeamInput(e.target.value),
+        style: { ...selectStyle, marginTop: 8, marginBottom: 6 },
+      }, getSmallClubs(leagueInput).map((team) => h("option", { key: team, value: team }, team))),
+      h("div", { style: { fontSize: 11, color: "#7C879C", marginBottom: 16, lineHeight: 1.5 } },
+        "Kariyerine küçük bir kulüpte başlarsın. Gelişip iyi performans gösterdikçe büyük kulüplerden transfer teklifleri gelecek."
+      ),
+
+      h("label", { style: { fontSize: 12, fontWeight: 700, color: "#7C879C", textTransform: "uppercase", letterSpacing: 1 } }, "Pozisyon"),
+      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 } },
+        POSITIONS.map((pos) => {
+          const active = posInput === pos.id;
+          return h("button", {
+            key: pos.id, onClick: () => setPosInput(pos.id),
+            style: {
+              display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 12,
+              border: active ? "1.5px solid #E8B34C" : "1px solid #263356",
+              background: active ? "#E8B34C18" : "#0A0F1C", color: active ? "#E8B34C" : "#F1F3F6",
+              fontWeight: 700, fontSize: 13, cursor: "pointer",
+            }
+          }, h(Icon, { name: pos.icon, size: 16 }), pos.label);
+        })
+      ),
+      h("button", {
+        onClick: onStart, disabled: !nameInput.trim() || !teamInput,
+        style: {
+          width: "100%", marginTop: 26, padding: "14px", borderRadius: 14, border: "none",
+          background: nameInput.trim() ? "#E8B34C" : "#2A3450", color: nameInput.trim() ? "#0A0F1C" : "#7C879C",
+          fontWeight: 900, fontSize: 15, textTransform: "uppercase", letterSpacing: 1,
+          cursor: nameInput.trim() ? "pointer" : "not-allowed",
+        }
+      }, "Kariyere Başla")
+    ),
+    h("p", { style: { marginTop: 20, fontSize: 12, color: "#7C879C", textAlign: "center", maxWidth: 320 } },
+      "17 yaşında, alt sıralardaki bir kulüpte kariyerine başlıyorsun. Antrenman yap, maçlara çık, yıldız ol."
+    )
+  );
+}
+
+function TopBar({ player, ovr }) {
+  return h("div", {
+    style: {
+      padding: "16px 20px 14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between",
+      borderBottom: "1px solid #1A2540", background: "#0A0F1Ccc", position: "sticky", top: 0, zIndex: 10, backdropFilter: "blur(8px)",
+    }
+  },
+    h("div", null,
+      h("div", { style: { fontSize: 11, color: "#7C879C", fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" } }, `Sezon ${player.season} \u00B7 Maç ${player.seasonStats.matches}/${SEASON_MATCH_COUNT}`),
+      h("div", { style: { fontSize: 17, fontWeight: 900, marginTop: 2 } }, player.name)
+    ),
+    h("div", {
+      style: { display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 12, background: "linear-gradient(135deg, #E8B34C, #C98B2E)", color: "#0A0F1C", fontWeight: 900, fontSize: 16 }
+    }, ovr)
+  );
+}
+
+function CareerTab({ player, ovr, onReset }) {
+  const pos = POSITIONS.find((p) => p.id === player.positionId);
+  const phaseLabel = player.phase === "train" ? "Antrenman / Dinlenme sırası" : "Maç sırası";
+  return h("div", { style: { padding: 20 } },
+    h(PlayerCard, { player, ovr, pos }),
+    h("div", {
+      style: {
+        display: "flex", alignItems: "center", gap: 8, background: "#E8B34C14", border: "1px solid #E8B34C40",
+        borderRadius: 12, padding: "10px 14px", marginBottom: 20, fontSize: 12.5, fontWeight: 700, color: "#E8B34C",
+      }
+    }, player.phase === "train" ? h(Icon, { name: "dumbbell", size: 14 }) : h(Icon, { name: "trophy", size: 14 }), phaseLabel),
+    h(SectionTitle, null, "Durum"),
+    h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 } },
+      h(StatusPill, { icon: "zap", label: "Enerji", value: player.energy, color: "#4CC9F0" }),
+      h(StatusPill, { icon: "heart", label: "Moral", value: player.morale, color: "#F26D85" })
+    ),
+    h(SectionTitle, null, "Bilgiler"),
+    h("div", { style: { background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 16, padding: 16, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 20 } },
+      h(InfoItem, { label: "Kulüp", value: player.club }),
+      h(InfoItem, { label: "Lig", value: player.league }),
+      h(InfoItem, { label: "Yaş", value: player.age }),
+      h(InfoItem, { label: "Pozisyon", value: pos.label }),
+      h(InfoItem, { label: "Bütçe", value: `\u20BA${player.money}` }),
+      h(InfoItem, { label: "Krampon", value: BOOTS.find((b) => b.id === player.equippedBoot).name })
+    ),
+    player.trophies.length > 0 && h(React.Fragment, null,
+      h(SectionTitle, null, "Kupalar"),
+      h("div", { style: { marginBottom: 20 } },
+        player.trophies.map((t, i) => h("div", {
+          key: i, style: { display: "flex", alignItems: "center", gap: 10, background: "#111A2E", border: "1px solid #E8B34C33", borderRadius: 12, padding: "10px 14px", marginBottom: 8, fontSize: 13, fontWeight: 600 }
+        }, h(Icon, { name: "trophy", size: 16 }), t))
+      )
+    ),
+    h(SectionTitle, null, "Son Aktiviteler"),
+    h("div", { style: { display: "flex", flexDirection: "column", gap: 8, marginBottom: 24 } },
+      player.log.length === 0
+        ? h("div", { style: { color: "#7C879C", fontSize: 13 } }, "Henüz aktivite yok.")
+        : player.log.slice(0, 6).map((entry, i) => h("div", {
+            key: i, style: { fontSize: 12.5, color: "#B7C0D4", background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 10, padding: "9px 12px" }
+          }, entry))
+    ),
+    h("button", {
+      onClick: () => { if (window.confirm("Kariyeri sıfırlamak istediğine emin misin? Tüm ilerleme silinecek.")) onReset(); },
+      style: { width: "100%", padding: "12px", borderRadius: 12, border: "1px solid #E1584B55", background: "#E1584B14", color: "#E1584B", fontWeight: 700, fontSize: 13, cursor: "pointer" }
+    }, "Kariyeri Sıfırla")
+  );
+}
+
+function PlayerCard({ player, ovr, pos }) {
+  return h("div", {
+    style: { background: "linear-gradient(160deg, #1A2540 0%, #0D1424 100%)", border: "1px solid #263356", borderRadius: 22, padding: 22, marginBottom: 20, position: "relative", overflow: "hidden" }
+  },
+    h("div", { style: { position: "absolute", top: -40, right: -40, width: 140, height: 140, borderRadius: "50%", background: "radial-gradient(circle, #E8B34C22, transparent 70%)" } }),
+    h("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between" } },
+      h("div", null,
+        h("div", { style: { fontSize: 44, fontWeight: 900, color: "#E8B34C", lineHeight: 1, fontVariantNumeric: "tabular-nums" } }, ovr),
+        h("div", { style: { display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, background: "#0A0F1C", border: "1px solid #263356", borderRadius: 8, padding: "4px 10px", fontSize: 11, fontWeight: 800, letterSpacing: 1 } },
+          h(Icon, { name: pos.icon, size: 12 }), " " + pos.label.toUpperCase()
+        )
+      ),
+      h("div", { style: { width: 56, height: 56, borderRadius: "50%", background: "#0A0F1C", border: "2px solid #E8B34C55", display: "flex", alignItems: "center", justifyContent: "center" } },
+        h(Icon, { name: "user", size: 26 })
+      )
+    ),
+    h("div", { style: { fontSize: 20, fontWeight: 900, marginTop: 16, marginBottom: 14 } }, player.name),
+    h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 16px" } },
+      STAT_KEYS.map((k) => h(MiniStatBar, { key: k, statKey: k, value: player.stats[k] }))
+    )
+  );
+}
+
+function MiniStatBar({ statKey, value }) {
+  const meta = STAT_META[statKey];
+  return h("div", null,
+    h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 3 } },
+      h("span", { style: { color: "#7C879C", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 } }, meta.label),
+      h("span", { style: { color: "#F1F3F6", fontWeight: 800 } }, value)
+    ),
+    h("div", { style: { height: 5, background: "#0A0F1C", borderRadius: 3, overflow: "hidden" } },
+      h("div", { style: { width: `${value}%`, height: "100%", background: meta.color, borderRadius: 3 } })
+    )
+  );
+}
+
+function StatusPill({ icon, label, value, color }) {
+  return h("div", { style: { background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 14, padding: "12px 14px" } },
+    h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 8 } },
+      h(Icon, { name: icon, size: 14 }),
+      h("span", { style: { fontSize: 11, fontWeight: 700, color: "#7C879C", textTransform: "uppercase" } }, label)
+    ),
+    h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+      h("div", { style: { flex: 1, height: 6, background: "#0A0F1C", borderRadius: 3, overflow: "hidden" } },
+        h("div", { style: { width: `${value}%`, height: "100%", background: color, borderRadius: 3 } })
+      ),
+      h("span", { style: { fontSize: 12, fontWeight: 800 } }, value)
+    )
+  );
+}
+
+function InfoItem({ label, value }) {
+  return h("div", null,
+    h("div", { style: { fontSize: 10.5, color: "#7C879C", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 } }, label),
+    h("div", { style: { fontSize: 14, fontWeight: 800, marginTop: 3 } }, value)
+  );
+}
+
+function SectionTitle({ children }) {
+  return h("div", { style: { fontSize: 11.5, fontWeight: 800, color: "#7C879C", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 10 } }, children);
+}
+
+function TrainTab({ player, onTrain, onRest }) {
+  const locked = player.phase !== "train";
+  return h("div", { style: { padding: 20 } },
+    h("div", { style: { marginBottom: 18 } },
+      h("div", { style: { fontSize: 20, fontWeight: 900 } }, "Antrenman"),
+      h("div", { style: { fontSize: 13, color: "#7C879C", marginTop: 4 } }, "Bir özelliği geliştirmek için antrenman seç. Her antrenman 20 enerji harcar.")
+    ),
+    locked && h("div", {
+      style: { background: "#4CC9F018", border: "1px solid #4CC9F055", borderRadius: 12, padding: "10px 14px", fontSize: 12.5, color: "#4CC9F0", fontWeight: 700, marginBottom: 16 }
+    }, "Sırada maç var \u2014 önce Maç sekmesinden sahaya çıkmalısın."),
+    h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20, opacity: locked ? 0.45 : 1, pointerEvents: locked ? "none" : "auto" } },
+      STAT_KEYS.map((k) => {
+        const meta = STAT_META[k];
+        const disabled = player.energy < 20;
+        return h("button", {
+          key: k, onClick: () => onTrain(k), disabled: disabled,
+          style: {
+            display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8,
+            background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 16, padding: "16px 14px",
+            cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
+          }
+        },
+          h("div", { style: { width: 34, height: 34, borderRadius: 10, background: `${meta.color}22`, display: "flex", alignItems: "center", justifyContent: "center" } },
+            h(Icon, { name: meta.icon, size: 17 })
+          ),
+          h("div", { style: { fontSize: 13, fontWeight: 800 } }, meta.label),
+          h("div", { style: { fontSize: 18, fontWeight: 900, color: meta.color } }, player.stats[k])
+        );
+      })
+    ),
+    h("button", {
+      onClick: onRest, disabled: locked,
+      style: { width: "100%", padding: "14px", borderRadius: 14, border: "1px solid #263356", background: "#111A2E", color: "#F1F3F6", fontWeight: 800, fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: locked ? "not-allowed" : "pointer", opacity: locked ? 0.45 : 1 }
+    }, h(Icon, { name: "moon", size: 16 }), " Dinlen (+40 Enerji)")
+  );
+}
+
+function MatchTab({ player, onPlay, lastMatch }) {
+  const locked = player.phase !== "match";
+  return h("div", { style: { padding: 20 } },
+    h("div", { style: { marginBottom: 18 } },
+      h("div", { style: { fontSize: 20, fontWeight: 900 } }, "Maç"),
+      h("div", { style: { fontSize: 13, color: "#7C879C", marginTop: 4 } }, `${player.club} formasıyla sahaya çık. Maç 30 enerji harcar.`)
+    ),
+    locked && h("div", {
+      style: { background: "#E8B34C18", border: "1px solid #E8B34C55", borderRadius: 12, padding: "10px 14px", fontSize: 12.5, color: "#E8B34C", fontWeight: 700, marginBottom: 16 }
+    }, "Önce Antrenman sekmesinden antrenman yap ya da dinlen."),
+    h("div", { style: { background: "linear-gradient(160deg, #1A2540, #0D1424)", border: "1px solid #263356", borderRadius: 18, padding: 20, marginBottom: 18, textAlign: "center", opacity: locked ? 0.5 : 1 } },
+      h("div", { style: { fontSize: 13, color: "#7C879C", fontWeight: 700, marginBottom: 6 } }, player.club),
+      h("div", { style: { fontSize: 12, color: "#7C879C", marginBottom: 14 } }, "vs. rakip takım"),
+      h("button", {
+        onClick: onPlay, disabled: locked,
+        style: {
+          padding: "14px 32px", borderRadius: 14, border: "none",
+          background: locked ? "#2A3450" : "#E8B34C", color: locked ? "#7C879C" : "#0A0F1C",
+          fontWeight: 900, fontSize: 15, textTransform: "uppercase", letterSpacing: 1, cursor: locked ? "not-allowed" : "pointer",
+        }
+      }, locked ? "Sıra Beklemede" : "Maça Çık")
+    ),
+    lastMatch && h(React.Fragment, null,
+      h(SectionTitle, null, "Son Maç"),
+      h("div", { style: { background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 16, padding: 18 } },
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 } },
+          h("div", { style: { fontSize: 13, fontWeight: 700, color: "#B7C0D4" } }, `${player.club} vs ${lastMatch.opponent}`),
+          h("div", {
+            style: {
+              fontSize: 12, fontWeight: 800, padding: "4px 10px", borderRadius: 8,
+              background: lastMatch.resultLabel === "Galibiyet" ? "#8AC92622" : lastMatch.resultLabel === "Berabere" ? "#E8B34C22" : "#E1584B22",
+              color: lastMatch.resultLabel === "Galibiyet" ? "#8AC926" : lastMatch.resultLabel === "Berabere" ? "#E8B34C" : "#E1584B",
+            }
+          }, lastMatch.resultLabel)
+        ),
+        h("div", { style: { fontSize: 30, fontWeight: 900, textAlign: "center", marginBottom: 16 } }, lastMatch.scoreLine),
+        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 } },
+          h(MatchStatBox, { label: "Gol", value: lastMatch.goals }),
+          h(MatchStatBox, { label: "Asist", value: lastMatch.assists }),
+          h(MatchStatBox, { label: "Sarı", value: lastMatch.yellow }),
+          h(MatchStatBox, { label: "Puan", value: lastMatch.rating, highlight: true })
+        )
+      )
+    )
+  );
+}
+
+function MatchStatBox({ label, value, highlight }) {
+  return h("div", {
+    style: { textAlign: "center", background: "#0A0F1C", borderRadius: 10, padding: "10px 4px", border: highlight ? "1px solid #E8B34C55" : "1px solid #1F2C4A" }
+  },
+    h("div", { style: { fontSize: 16, fontWeight: 900, color: highlight ? "#E8B34C" : "#F1F3F6" } }, value),
+    h("div", { style: { fontSize: 10, color: "#7C879C", fontWeight: 700, marginTop: 2, textTransform: "uppercase" } }, label)
+  );
+}
+
+function MarketTab({ player, onBuy, onEquip }) {
+  return h("div", { style: { padding: 20 } },
+    h("div", { style: { marginBottom: 6 } },
+      h("div", { style: { fontSize: 20, fontWeight: 900 } }, "Krampon Mağazası"),
+      h("div", { style: { fontSize: 13, color: "#7C879C", marginTop: 4 } }, "Krampon satın al, giy ve maç performansını artır.")
+    ),
+    h("div", { style: { display: "flex", alignItems: "center", gap: 6, margin: "14px 0 18px 0", fontSize: 13, fontWeight: 800, color: "#E8B34C" } },
+      h(Icon, { name: "money", size: 16 }), `\u20BA${player.money}`
+    ),
+    h("div", { style: { display: "flex", flexDirection: "column", gap: 10 } },
+      BOOTS.map((boot) => {
+        const owned = player.boots.includes(boot.id);
+        const equipped = player.equippedBoot === boot.id;
+        const bonusText = Object.keys(boot.bonus).length === 0
+          ? "Bonus yok"
+          : Object.entries(boot.bonus).map(([k, v]) => `${STAT_META[k].label} +${v}`).join(", ");
+        return h("div", {
+          key: boot.id,
+          style: { background: "#111A2E", border: equipped ? "1px solid #E8B34C66" : "1px solid #1F2C4A", borderRadius: 16, padding: 16 }
+        },
+          h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 } },
+            h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+              h(Icon, { name: "boot", size: 18 }),
+              h("div", { style: { fontSize: 14, fontWeight: 800 } }, boot.name)
+            ),
+            h("div", { style: { fontSize: 13, fontWeight: 800, color: boot.price === 0 ? "#7C879C" : "#E8B34C" } }, boot.price === 0 ? "Ücretsiz" : `\u20BA${boot.price}`)
+          ),
+          h("div", { style: { fontSize: 12, color: "#7C879C", marginBottom: 12 } }, bonusText),
+          h("div", { style: { display: "flex", gap: 8 } },
+            !owned && h("button", {
+              onClick: () => onBuy(boot.id), disabled: player.money < boot.price,
+              style: {
+                flex: 1, padding: "10px", borderRadius: 10, border: "none",
+                background: player.money < boot.price ? "#2A3450" : "#E8B34C",
+                color: player.money < boot.price ? "#7C879C" : "#0A0F1C",
+                fontWeight: 800, fontSize: 12.5, cursor: player.money < boot.price ? "not-allowed" : "pointer",
+              }
+            }, "Satın Al"),
+            owned && !equipped && h("button", {
+              onClick: () => onEquip(boot.id),
+              style: { flex: 1, padding: "10px", borderRadius: 10, border: "1px solid #263356", background: "#0A0F1C", color: "#F1F3F6", fontWeight: 800, fontSize: 12.5, cursor: "pointer" }
+            }, "Giy"),
+            equipped && h("div", {
+              style: { flex: 1, padding: "10px", borderRadius: 10, textAlign: "center", background: "#8AC92618", color: "#8AC926", fontWeight: 800, fontSize: 12.5 }
+            }, "Giyili")
+          )
+        );
+      })
+    )
+  );
+}
+
+function StatsTab({ player }) {
+  const s = player.seasonStats;
+  const c = player.careerStats;
+  return h("div", { style: { padding: 20 } },
+    h("div", { style: { fontSize: 20, fontWeight: 900, marginBottom: 18 } }, "İstatistikler"),
+    h(SectionTitle, null, "Bu Sezon"),
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 22 } },
+      h(StatBlock, { label: "Maç", value: s.matches }),
+      h(StatBlock, { label: "Gol", value: s.goals }),
+      h(StatBlock, { label: "Asist", value: s.assists }),
+      h(StatBlock, { label: "Sarı Kart", value: s.yellow }),
+      h(StatBlock, { label: "Kırmızı Kart", value: s.red }),
+      h(StatBlock, { label: "Ort. Puan", value: s.avgRating || "-" })
+    ),
+    h(SectionTitle, null, "Kariyer Toplamı"),
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 } },
+      h(StatBlock, { label: "Toplam Maç", value: c.matches, big: true }),
+      h(StatBlock, { label: "Toplam Gol", value: c.goals, big: true }),
+      h(StatBlock, { label: "Toplam Asist", value: c.assists, big: true }),
+      h(StatBlock, { label: "Kupa", value: c.trophies, big: true, accent: true })
+    )
+  );
+}
+
+function StatBlock({ label, value, big, accent }) {
+  return h("div", {
+    style: { background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 14, padding: big ? "18px 14px" : "14px 10px", textAlign: "center" }
+  },
+    h("div", { style: { fontSize: big ? 26 : 18, fontWeight: 900, color: accent ? "#E8B34C" : "#F1F3F6" } }, value),
+    h("div", { style: { fontSize: 10.5, color: "#7C879C", fontWeight: 700, marginTop: 4, textTransform: "uppercase", letterSpacing: 0.5 } }, label)
+  );
+}
+
+function TransferScreen({ player, onAccept, onNegotiate, onStay }) {
+  const s = player.seasonStats;
+  return h("div", {
+    style: {
+      minHeight: "100vh", background: "radial-gradient(ellipse at 50% 0%, #14224A 0%, #0A0F1C 60%)",
+      color: "#F1F3F6", padding: "40px 20px 60px 20px",
+    }
+  },
+    h("div", { style: { textAlign: "center", marginBottom: 22 } },
+      h("div", { style: { fontSize: 12, letterSpacing: 3, color: "#E8B34C", fontWeight: 800, textTransform: "uppercase", marginBottom: 6 } }, `Sezon ${player.season} Bitti`),
+      h("div", { style: { fontSize: 24, fontWeight: 900 } }, "Transfer Dönemi")
+    ),
+    h("div", { style: { background: "#111A2E", border: "1px solid #1F2C4A", borderRadius: 16, padding: 16, marginBottom: 22, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 } },
+      h(StatBlock, { label: "Maç", value: s.matches }),
+      h(StatBlock, { label: "Gol", value: s.goals }),
+      h(StatBlock, { label: "Asist", value: s.assists }),
+      h(StatBlock, { label: "Ort. Puan", value: s.avgRating || "-" })
+    ),
+    h("div", { style: { fontSize: 13, color: "#7C879C", marginBottom: 14, textAlign: "center" } }, `Şu anki kulübün: ${player.club} (${player.league})`),
+    h("div", { style: { display: "flex", flexDirection: "column", gap: 14, marginBottom: 22 } },
+      player.transferOffers.length === 0 && h("div", {
+        style: { textAlign: "center", color: "#7C879C", fontSize: 13, padding: "20px 0" }
+      }, "Bu sezon hiç teklif gelmedi."),
+      player.transferOffers.map((offer) => h("div", {
+        key: offer.id,
+        style: { background: "#111A2E", border: "1px solid #263356", borderRadius: 16, padding: 16 }
+      },
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 } },
+          h("div", { style: { fontSize: 16, fontWeight: 900 } }, offer.club),
+          h("div", { style: { fontSize: 11, color: "#7C879C", fontWeight: 700 } }, offer.league)
+        ),
+        h("div", { style: { fontSize: 20, fontWeight: 900, color: "#E8B34C", margin: "10px 0" } }, `\u20BA${offer.amount}`),
+        offer.risk > 0 && h("div", { style: { fontSize: 11, color: "#E1584B", fontWeight: 700, marginBottom: 10 } }, `Risk: %${offer.risk} geri çekilme ihtimali`),
+        h("div", { style: { display: "flex", gap: 8 } },
+          h("button", {
+            onClick: () => onAccept(offer.id),
+            style: { flex: 1, padding: "11px", borderRadius: 10, border: "none", background: "#E8B34C", color: "#0A0F1C", fontWeight: 900, fontSize: 12.5, cursor: "pointer" }
+          }, "Kabul Et"),
+          h("button", {
+            onClick: () => onNegotiate(offer.id),
+            style: { flex: 1, padding: "11px", borderRadius: 10, border: "1px solid #E1584B55", background: "#E1584B14", color: "#E1584B", fontWeight: 800, fontSize: 12.5, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }
+          }, h(Icon, { name: "swap", size: 13 }), "Yükselt (Riskli)")
+        )
+      ))
+    ),
+    h("button", {
+      onClick: onStay,
+      style: { width: "100%", padding: "14px", borderRadius: 14, border: "1px solid #263356", background: "#111A2E", color: "#F1F3F6", fontWeight: 800, fontSize: 14, cursor: "pointer" }
+    }, `Kulübümde Kal (${player.club})`)
+  );
+}
+
+function BottomNav({ tab, setTab }) {
+  const items = [
+    { id: "career", label: "Kariyer", icon: "user" },
+    { id: "train", label: "Antrenman", icon: "dumbbell" },
+    { id: "match", label: "Maç", icon: "trophy" },
+    { id: "market", label: "Mağaza", icon: "market" },
+    { id: "stats", label: "İstatistik", icon: "stats" },
+  ];
+  return h("div", {
+    style: {
+      position: "fixed", bottom: 0, left: 0, right: 0, background: "#0D1424ee", borderTop: "1px solid #1A2540",
+      display: "flex", justifyContent: "space-around", padding: "10px 4px calc(16px + env(safe-area-inset-bottom)) 4px",
+      backdropFilter: "blur(10px)", zIndex: 40,
+    }
+  },
+    items.map((item) => {
+      const active = tab === item.id;
+      return h("button", {
+        key: item.id, onClick: () => setTab(item.id),
+        style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", color: active ? "#E8B34C" : "#7C879C", padding: "4px 8px" }
+      }, h(Icon, { name: item.icon, size: 19 }), h("span", { style: { fontSize: 9.5, fontWeight: 700 } }, item.label));
+    })
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(h(App));
+</script>
+</body>
+</html>
